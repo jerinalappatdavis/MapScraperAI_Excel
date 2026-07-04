@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Google Maps Lead Scraper</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #F3F1FB;
+      color: #1F2937;
+      --surface: #FFFFFF;
+      --surface-soft: #F7F5FD;
+      --text-muted: #6B7280;
+      --accent: #6C5CE7;
+      --accent-strong: #4C48D1;
+      --success: #22C55E;
+      --shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top left, rgba(108,92,231,0.14), transparent 22%), #F3F1FB; }
+    button, input { font: inherit; }
+    a { color: inherit; text-decoration: none; }
+
+    .app-shell { display: grid; grid-template-columns: 68px 1fr; min-height: 100vh; gap: 18px; padding: 18px; }
+    .sidebar { background: #1F2937; border-radius: 22px; padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .logo-mark { width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(135deg, #7C3AED 0%, #4F46E5 100%); display: grid; place-items: center; color: #fff; font-weight: 700; }
+    .nav-icons { display: flex; flex-direction: column; gap: 10px; }
+    .nav-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,0.08); color: #E5E7EB; cursor: pointer; transition: transform .2s ease, background .2s ease; border: 0; }
+    .nav-icon.active { background: rgba(108,92,231,0.24); color: #fff; }
+    .nav-icon:hover { transform: translateY(-1px); background: rgba(255,255,255,0.14); }
+
+    .main { display: flex; flex-direction: column; gap: 14px; }
+    .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 2px; }
+    .page-title { display: grid; gap: 6px; }
+    .page-title h1 { margin: 0; font-size: clamp(1.72rem, 2vw, 2rem); line-height: 1.05; }
+    .page-title p { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: none; background: rgba(255,255,255,0.9); display: grid; place-items: center; cursor: pointer; box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05); }
+    .icon-btn svg { width: 18px; height: 18px; stroke: #374151; }
+
+    .search-card, .stats-panel, .progress-preview, .table-card { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 18px 20px; }
+    .search-card { display: grid; gap: 12px; }
+    .section-title { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid #EFEAFD; }
+    .search-card h2, .table-card h3 { margin: 0; font-size: 1.05rem; color: #111827; font-weight: 700; }
+    .search-grid { display: grid; grid-template-columns: 1.8fr 0.8fr; gap: 14px; align-items: end; }
+    .input-group { display: grid; gap: 8px; }
+    .input-group label { font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }
+    .input-group input[type='text'], .input-group input[type='number'] { width: 100%; padding: 12px 14px; border-radius: 13px; border: 1px solid #E3E0F4; background: #FCFBFF; color: #111827; }
+    .input-group input[type='text']:focus, .input-group input[type='number']:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,92,231,0.12); }
+    .checkbox-row { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; color: var(--text-muted); margin-top: -2px; }
+    .checkbox-row input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
+    .btn-primary { border: none; color: white; padding: 12px 18px; border-radius: 13px; background: linear-gradient(135deg, #6C5CE7 0%, #5B46F5 100%); cursor: pointer; box-shadow: 0 16px 36px rgba(108,92,231,0.2); font-weight: 600; }
+    .btn-secondary { border: none; color: white; padding: 12px 18px; border-radius: 13px; background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%); cursor: pointer; font-weight: 600; }
+    .btn-secondary:disabled, .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .stats-panel { display: grid; gap: 14px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .stat-card { background: var(--surface); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-height: 110px; }
+    .stat-card .icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(108,92,231,0.12); color: var(--accent); margin-bottom: 2px; }
+    .stat-card .icon svg { width: 18px; height: 18px; }
+    .stat-card strong { font-size: 1.55rem; line-height: 1; display: block; }
+    .stat-card span { color: var(--text-muted); font-size: 0.92rem; }
+
+    .progress-row { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 20px; }
+    .progress-preview { display: grid; gap: 20px; }
+    .progress-box { border-radius: 24px; background: linear-gradient(135deg, #6C5CE7, #4F46E5); color: white; padding: 24px; display: grid; gap: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 20px 50px rgba(108,92,231,0.22); }
+    .progress-label { display: flex; justify-content: space-between; gap: 12px; align-items: center; color: #E5E7FF; }
+    .progress-label strong { font-size: 0.96rem; }
+    .progress-circle { width: 170px; height: 170px; margin: 0 auto; position: relative; }
+    .progress-circle svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+    .progress-circle circle { fill: none; stroke-width: 14; stroke-linecap: round; }
+    .progress-circle .bg { stroke: rgba(255,255,255,0.18); }
+    .progress-circle .fg { stroke: #FFFFFF; stroke-dasharray: 440; stroke-dashoffset: 440; transition: stroke-dashoffset .4s ease; }
+    .progress-circle .label { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+    .progress-circle .label strong { font-size: 2.5rem; display: block; }
+    .progress-center { color: rgba(255,255,255,0.88); font-size: 0.95rem; }
+    .progress-meta { display: grid; gap: 8px; }
+    .progress-meta span { color: rgba(255,255,255,0.9); }
+    .status-pill { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,0.16); color: #fff; font-size: 0.86rem; }
+
+    .table-card h3 { margin: 0 0 12px; font-size: 1.05rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 900px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #EDEAF9; }
+    th { color: #475569; font-weight: 600; font-size: 0.95rem; }
+    tr:hover { background: rgba(99,102,241,0.05); }
+    td a { color: var(--accent); }
+    .pill { display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 999px; font-size: 0.8rem; background: rgba(34,197,94,0.12); color: #166534; }
+    .empty-state { color: var(--text-muted); padding: 28px 0; }
+
+    @media (max-width: 1100px) {
+      .app-shell { grid-template-columns: 60px 1fr; }
+      .topbar, .progress-row { flex-direction: column; }
+      .progress-row { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .app-shell { padding: 18px; }
+      .sidebar { padding: 18px 12px; }
+      .top-actions { justify-content: flex-start; }
+      .search-grid { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: 1fr; }
+      table { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="logo-mark">G</div>
+      <div class="nav-icons">
+        <button class="nav-icon active" aria-label="Dashboard" title="Dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+        </button>
+        <button class="nav-icon" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="topbar">
+        <div class="page-title">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#6C5CE7,#4F46E5);display:grid;place-items:center;color:#fff;font-size:1rem;">📍</span>
+            <div>
+              <h1>Google Maps Lead Scraper</h1>
+              <p>Search local businesses, extract lead details, and export fresh Excel lists.</p>
+            </div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" title="Help"><svg viewBox="0 0 24 24"><path d="M12 5a4 4 0 0 1 4 4c0 1.657-1.204 3.053-2.79 3.76-.68.286-1.21.85-1.21 1.54V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M12 19h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
+          <button class="icon-btn" title="Notifications"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M13.73 21a2 2 0 0 1-3.46 0" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
+          <button class="icon-btn" title="Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"></circle><path d="M5 19c1.5-3 3.6-4.5 7-4.5s5.5 1.5 7 4.5"></path></svg></button>
+        </div>
+      </section>
+
+      <section class="search-card">
+        <div class="section-title"><h2>Search controls</h2></div>
+        <div class="search-grid">
+          <div class="input-group">
+            <label for="queryInput">Search query</label>
+            <input id="queryInput" type="text" placeholder="marketing agency in london" />
+          </div>
+          <div class="input-group">
+            <label for="maxLeadsInput">Max leads</label>
+            <input id="maxLeadsInput" type="number" min="5" max="200" value="50" />
+          </div>
+        </div>
+        <div class="checkbox-row">
+          <input id="headlessCheckbox" type="checkbox" checked />
+          <label for="headlessCheckbox">Run browser invisibly (uncheck to watch it work)</label>
+        </div>
+        <div class="button-row">
+          <button id="startButton" class="btn-primary">▶ Start</button>
+          <button id="downloadButton" class="btn-secondary" disabled>↓ Download Excel</button>
+        </div>
+      </section>
+
+      <section class="stats-panel">
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-4.5-6-10a6 6 0 1 1 12 0c0 5.5-6 10-6 10Z"></path><circle cx="12" cy="11" r="2.5"></circle></svg></div>
+            <strong id="countFound">0</strong>
+            <span>Listings found</span>
+          </div>
+          <div class="stat-card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V8"></path><path d="M12 19V5"></path><path d="M19 19v-7"></path></svg></div>
+            <strong id="countLeads">0</strong>
+            <span>Leads extracted</span>
+          </div>
+          <div class="stat-card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14"></path><path d="M7 4v14l5-3 5 3V4"></path></svg></div>
+            <strong id="countPhone">0</strong>
+            <span>With phone</span>
+          </div>
+          <div class="stat-card">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"></path><path d="M4 10h16"></path><path d="M4 15h16"></path><path d="M4 20h16"></path></svg></div>
+            <strong id="countWebsite">0</strong>
+            <span>With website</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="progress-row">
+        <div class="progress-preview progress-box">
+          <div class="progress-label"><strong>Scrape progress</strong><span id="statusText">Idle</span></div>
+          <div id="statusPill" class="status-pill">● Idle</div>
+          <div class="progress-circle">
+            <svg viewBox="0 0 150 150">
+              <circle class="bg" cx="75" cy="75" r="68"></circle>
+              <circle class="fg" cx="75" cy="75" r="68" id="progressStroke"></circle>
+            </svg>
+            <div class="label">
+              <strong id="progressValue">0%</strong>
+              <span class="progress-center">of target leads</span>
+            </div>
+          </div>
+          <div class="progress-meta">
+            <span id="progressMeta">Waiting for search...</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="table-card">
+        <div class="section-title"><h3>Live leads</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Business</th>
+                <th>Phone</th>
+                <th>Website</th>
+                <th>Rating</th>
+                <th>Reviews</th>
+                <th>Category</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody">
+              <tr><td colspan="7" class="empty-state">Starting... enter a search query and press Start.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const queryInput = document.getElementById('queryInput');
+    const maxLeadsInput = document.getElementById('maxLeadsInput');
+    const headlessCheckbox = document.getElementById('headlessCheckbox');
+    const startButton = document.getElementById('startButton');
+    const downloadButton = document.getElementById('downloadButton');
+    const countFound = document.getElementById('countFound');
+    const countLeads = document.getElementById('countLeads');
+    const countPhone = document.getElementById('countPhone');
+    const countWebsite = document.getElementById('countWebsite');
+    const statusText = document.getElementById('statusText');
+    const progressValue = document.getElementById('progressValue');
+    const progressMeta = document.getElementById('progressMeta');
+    const progressStroke = document.getElementById('progressStroke');
+    const statusPill = document.getElementById('statusPill');
+    const resultsBody = document.getElementById('resultsBody');
+
+    let eventSource;
+    let state = { found: 0, leads: [], phone: 0, website: 0, status: 'Idle', filePath: null, target: Number(maxLeadsInput.value) };
+
+    function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+
+    function updateProgress() {
+      const percent = state.target ? clamp(Math.round((state.leads.length / state.target) * 100), 0, 100) : 0;
+      const offset = 440 - (440 * percent / 100);
+      progressStroke.style.strokeDashoffset = offset;
+      progressValue.textContent = `${percent}%`;
+      statusText.textContent = state.status;
+      progressMeta.textContent = `${state.leads.length} of ${state.target} target leads extracted`;
+      statusPill.textContent = `● ${state.status}`;
+    }
+
+    function renderLeads() {
+      if (!state.leads.length) {
+        resultsBody.innerHTML = '<tr><td colspan="7" class="empty-state">Starting... waiting for results.</td></tr>';
+        return;
+      }
+      resultsBody.innerHTML = state.leads.map((lead, index) => {
+        return `<tr>
+          <td>${index + 1}</td>
+          <td>${lead.name || '—'}</td>
+          <td>${lead.phone || '—'}</td>
+          <td>${lead.website ? `<a href="${lead.website}" target="_blank">Link</a>` : '—'}</td>
+          <td>${lead.rating || '—'}</td>
+          <td>${lead.reviews || '—'}</td>
+          <td><span class="pill">${lead.category || 'Unknown'}</span></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function setCounts() {
+      countFound.textContent = state.found;
+      countLeads.textContent = state.leads.length;
+      countPhone.textContent = state.phone;
+      countWebsite.textContent = state.website;
+      downloadButton.disabled = !state.filePath;
+    }
+
+    function connectSSE() {
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource('/events');
+      eventSource.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.status === 'started') {
+          state = { found: 0, leads: [], phone: 0, website: 0, status: 'Searching...', filePath: null, target: Number(maxLeadsInput.value) };
+          state.status = 'Loading results...';
+          countFound.textContent = 0;
+          countLeads.textContent = 0;
+          countPhone.textContent = 0;
+          countWebsite.textContent = 0;
+          state.found = 0;
+          state.leads = [];
+          resultsBody.innerHTML = '<tr><td colspan="7" class="empty-state">Searching Google Maps...</td></tr>';
+          downloadButton.disabled = true;
+          updateProgress();
+        }
+        if (data.status === 'found') {
+          state.found = data.count;
+          state.status = 'Found listings...';
+          setCounts();
+          updateProgress();
+        }
+        if (data.status === 'collected') {
+          state.status = 'Collected place URLs...';
+          updateProgress();
+        }
+        if (data.lead) {
+          const lead = data.lead;
+          state.leads.push(lead);
+          if (lead.phone) state.phone += 1;
+          if (lead.website) state.website += 1;
+          state.status = 'Extracting leads...';
+          setCounts();
+          renderLeads();
+          updateProgress();
+        }
+        if (data.status === 'file') {
+          state.filePath = data.path;
+          downloadButton.disabled = false;
+        }
+        if (data.status === 'done') {
+          state.status = 'Done';
+          updateProgress();
+        }
+        if (data.error) {
+          state.status = 'Error: ' + data.error;
+          updateProgress();
+        }
+      };
+      eventSource.onerror = () => {
+        state.status = 'Connection lost — retrying...';
+        updateProgress();
+        eventSource.close();
+        setTimeout(connectSSE, 2000);
+      };
+    }
+
+    startButton.addEventListener('click', async () => {
+      const query = queryInput.value.trim();
+      if (!query) {
+        alert('Please enter a search query.');
+        return;
+      }
+      state.target = Number(maxLeadsInput.value) || 50;
+      state.filePath = null;
+      downloadButton.disabled = true;
+      state.status = 'Starting...';
+      updateProgress();
+      try {
+        const response = await fetch('/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, headless: headlessCheckbox.checked, max_cards: state.target }),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          state.status = 'Start failed';
+          updateProgress();
+          alert(error.detail || 'Unable to start scraper');
+        }
+      } catch (err) {
+        state.status = 'Network error';
+        updateProgress();
+        alert(err.message || 'Unable to start scraper');
+      }
+    });
+
+    downloadButton.addEventListener('click', () => {
+      if (!state.filePath) return;
+      window.location.href = `/download?file=${encodeURIComponent(state.filePath)}`;
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      connectSSE();
+      updateProgress();
+    });
+  </script>
+</body>
+</html>
